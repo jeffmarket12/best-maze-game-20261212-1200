@@ -2,18 +2,15 @@ import { RNG } from './random.js';
 
 export function generateMaze(width, height, seed, level = 1) {
   const rng = new RNG(seed);
-  // Grid: 2*w+1 by 2*h+1 where cells are odd coords, walls even
   const cols = width;
   const rows = height;
   
-  // 0 = wall, 1 = open path, 2 = door, 3 = switch, 4 = torch
   const grid = Array(rows).fill(0).map(() => Array(cols).fill(0));
   const visited = Array(rows).fill(0).map(() => Array(cols).fill(false));
 
-  // Recursive backtracker
   const stack = [];
-  const startX = 0;
-  const startY = 0;
+  const startX = 1;
+  const startY = 1;
   visited[startY][startX] = true;
   grid[startY][startX] = 1;
   stack.push({x: startX, y: startY});
@@ -48,7 +45,7 @@ export function generateMaze(width, height, seed, level = 1) {
     }
   }
 
-  // Braid maze (remove some dead ends) to make it more interesting and less tedious
+  // Braid
   for (let y = 1; y < rows - 1; y++) {
     for (let x = 1; x < cols - 1; x++) {
       if (grid[y][x] === 1) {
@@ -58,7 +55,6 @@ export function generateMaze(width, height, seed, level = 1) {
         if (grid[y][x-1] === 0) walls++;
         if (grid[y][x+1] === 0) walls++;
         if (walls >= 3 && rng.next() < 0.4) {
-          // Open a random adjacent wall
           const wallDirs = [{x:0, y:-1}, {x:0, y:1}, {x:-1, y:0}, {x:1, y:0}];
           rng.shuffle(wallDirs);
           for (const wd of wallDirs) {
@@ -74,7 +70,6 @@ export function generateMaze(width, height, seed, level = 1) {
     }
   }
 
-  // Find dead ends for embers
   const deadEnds = [];
   for (let y = 1; y < rows - 1; y++) {
     for (let x = 1; x < cols - 1; x++) {
@@ -84,22 +79,20 @@ export function generateMaze(width, height, seed, level = 1) {
         if (grid[y+1][x] === 1) openCount++;
         if (grid[y][x-1] === 1) openCount++;
         if (grid[y][x+1] === 1) openCount++;
-        if (openCount === 1) {
-          deadEnds.push({x, y});
-        }
+        if (openCount === 1) deadEnds.push({x, y});
       }
     }
   }
   rng.shuffle(deadEnds);
 
-  // Place exit at furthest reachable cell from start
-  let furthest = {x: startX, y: startY, dist: 0};
+  // Robust BFS to find the furthest reachable cell
+  let furthest = {x: startX, y: startY, d: 0};
   const distGrid = Array(rows).fill(0).map(() => Array(cols).fill(-1));
   const queue = [{x: startX, y: startY, d: 0}];
   distGrid[startY][startX] = 0;
   while(queue.length > 0) {
     const curr = queue.shift();
-    if (curr.d > furthest.dist) {
+    if (curr.d > furthest.d) {
       furthest = curr;
     }
     const dirs = [{x:0, y:-1}, {x:0, y:1}, {x:-1, y:0}, {x:1, y:0}];
@@ -113,13 +106,13 @@ export function generateMaze(width, height, seed, level = 1) {
     }
   }
 
+  // To ensure the exit is far enough, if the furthest is too close, pick a random one
+  // or just rely on the fact that with proper BFS, it should be the furthest.
   const exit = { x: furthest.x, y: furthest.y };
 
-  // Place embers in dead ends or distributed cells
   const emberCount = level === 1 ? 3 : (level === 2 ? 4 : 5);
   const embers = [];
   const pool = [...deadEnds];
-  // If not enough dead ends, add other random open cells
   if (pool.length < emberCount) {
     for (let y = 1; y < rows - 1; y++) {
       for (let x = 1; x < cols - 1; x++) {
@@ -134,27 +127,15 @@ export function generateMaze(width, height, seed, level = 1) {
     embers.push({ x: pool[i].x, y: pool[i].y, collected: false });
   }
 
-  // Place switch and gate / door
   let switchObj = null;
   let doorObj = null;
-  // Find a nice spot for switch and door
   if (pool.length > emberCount + 1) {
     const sPos = pool[emberCount];
     const dPos = pool[emberCount + 1];
     switchObj = { x: sPos.x, y: sPos.y, activated: false };
     doorObj = { x: dPos.x, y: dPos.y, open: false };
-    // Make door location an actual wall that blocks until opened, or a special tile
-    grid[dPos.y][dPos.x] = 2; // 2 = door
+    grid[dPos.y][dPos.x] = 2;
   }
 
-  return {
-    width: cols,
-    height: rows,
-    grid,
-    start: { x: startX, y: startY },
-    exit,
-    embers,
-    switchObj,
-    doorObj
-  };
+  return { width: cols, height: rows, grid, start: { x: startX, y: startY }, exit, embers, switchObj, doorObj };
 }

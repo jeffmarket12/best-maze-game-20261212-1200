@@ -8,9 +8,9 @@ export const CONFIG = {
     bg: '#0b0f19',
     wallTop: '#38bdf8',
     wallSide: '#1e293b',
-    floor: '#0f172a',
-    floorGrid: '#1e293b',
-    visited: '#172554',
+    floor: '#161e30', // Brightened from #0f172a
+    floorGrid: '#273548', // Brightened from #1e293b
+    visited: '#1e3a8a', // Brightened from #172554
     ember: '#f59e0b',
     emberGlow: '#fbbf24',
     portal: '#10b981',
