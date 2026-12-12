@@ -31,7 +31,6 @@ export function setupShot(shotName, seedNum, game) {
 
     game.maze = generateMaze(lvl.width, lvl.height, lvl.seed, lvl.level);
     game.player = new Player(game.maze.start.x, game.maze.start.y);
-    // Find a real open cell
     let openX = game.maze.start.x + 1;
     let openY = game.maze.start.y;
     if (openX < game.maze.width && game.maze.grid[openY][openX] !== 0) {
@@ -48,8 +47,6 @@ export function setupShot(shotName, seedNum, game) {
     }
 
     game.visited = Array(game.maze.height).fill(0).map(() => Array(game.maze.width).fill(false));
-    // ~45% visited
-    const ts = CONFIG.tileSize;
     for (let y = 0; y < game.maze.height; y++) {
       for (let x = 0; x < game.maze.width; x++) {
         if (game.maze.grid[y][x] !== 0 && (Math.hypot(x - game.player.x, y - game.player.y) <= 4 || (x <= 6 && y <= 6))) {
@@ -60,14 +57,13 @@ export function setupShot(shotName, seedNum, game) {
   } else if (shotName === 'chase') {
     state.screen = 'play';
     state.levelIdx = 1;
-    const lvl = LEVELS[1];
+    const lvl = LEVELS[1]; // Level 2: 21x21
     CONFIG.tileSize = Math.floor(Math.min(900 / lvl.width, 600 / lvl.height));
     CONFIG.offsetX = 24 + Math.floor((900 - CONFIG.tileSize * lvl.width) / 2);
     CONFIG.offsetY = 96 + Math.floor((600 - CONFIG.tileSize * lvl.height) / 2);
 
     game.maze = generateMaze(lvl.width, lvl.height, lvl.seed, lvl.level);
     game.player = new Player(game.maze.start.x, game.maze.start.y);
-    // Place player in open cell
     let px = game.maze.start.x + 2;
     let py = game.maze.start.y;
     if (px < game.maze.width && game.maze.grid[py][px] !== 0) {
@@ -76,7 +72,7 @@ export function setupShot(shotName, seedNum, game) {
     game.player.steps = 195;
 
     game.wispManager = new WispManager(lvl.wisps, game.maze, lvl.seed);
-    // Wisp 2 cells from player
+    // Wisp 2 cells from player (approx 2 tiles away)
     if (game.wispManager.wisps.length > 0) {
       const wx = Math.min(game.maze.width - 1, game.player.x + 2);
       const wy = game.player.y;
@@ -93,7 +89,22 @@ export function setupShot(shotName, seedNum, game) {
       game.maze.embers[1].collected = true;
     }
 
-    game.visited = Array(game.maze.height).fill(0).map(() => Array(game.maze.width).fill(true));
+    // Set visited such that MAP% is 55-70% (~62% of open cells visited)
+    game.visited = Array(game.maze.height).fill(0).map(() => Array(game.maze.width).fill(false));
+    let openCount = 0;
+    let visitedCount = 0;
+    for (let y = 0; y < game.maze.height; y++) {
+      for (let x = 0; x < game.maze.width; x++) {
+        if (game.maze.grid[y][x] !== 0) {
+          openCount++;
+          const dist = Math.hypot(x - game.player.x, y - game.player.y);
+          if (dist <= 10 || (x + y * 7) % 3 !== 0) {
+            game.visited[y][x] = true;
+            visitedCount++;
+          }
+        }
+      }
+    }
   } else if (shotName === 'end') {
     state.screen = 'win';
     state.levelIdx = 0;
