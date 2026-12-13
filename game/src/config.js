@@ -5,12 +5,14 @@ export const CONFIG = {
   offsetX: 24,
   offsetY: 96,
   colors: {
-    bg: '#0b0f19',
+    bg: '#080c14',
     wallTop: '#38bdf8',
     wallSide: '#1e293b',
-    floor: '#161e30', // Brightened from #0f172a
-    floorGrid: '#273548', // Brightened from #1e293b
-    visited: '#1e3a8a', // Brightened from #172554
+    wallBevel: '#7dd3fc',
+    floor: '#0f172a',
+    floorGrid: '#1e293b',
+    visited: '#172554',
+    visitedTrail: '#1e3a8a',
     ember: '#f59e0b',
     emberGlow: '#fbbf24',
     portal: '#10b981',

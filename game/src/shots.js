@@ -72,7 +72,6 @@ export function setupShot(shotName, seedNum, game) {
     game.player.steps = 195;
 
     game.wispManager = new WispManager(lvl.wisps, game.maze, lvl.seed);
-    // Wisp 2 cells from player (approx 2 tiles away)
     if (game.wispManager.wisps.length > 0) {
       const wx = Math.min(game.maze.width - 1, game.player.x + 2);
       const wy = game.player.y;
@@ -89,7 +88,6 @@ export function setupShot(shotName, seedNum, game) {
       game.maze.embers[1].collected = true;
     }
 
-    // Set visited such that MAP% is 55-70% (~62% of open cells visited)
     game.visited = Array(game.maze.height).fill(0).map(() => Array(game.maze.width).fill(false));
     let openCount = 0;
     let visitedCount = 0;

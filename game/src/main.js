@@ -184,7 +184,12 @@ class Game {
     this.renderer.clear();
 
     if (this.state.screen === 'title') {
-      this.renderer.drawMaze(this.maze, this.visited, this.player);
+      this.renderer.drawMaze(this.maze, this.visited, this.player, true);
+      this.renderer.drawEmbersAndPortals(this.maze);
+      this.renderer.drawWisps(this.wispManager, this.player);
+      this.renderer.drawPlayer(this.player);
+      this.renderer.drawMinimap(this.maze, this.visited, this.player);
+      this.renderer.drawHUD(LEVELS[this.state.levelIdx].level, 0, 0, 0, this.maze.embers.length, 35, 0, null, true);
       this.renderer.drawTitleScreen();
     } else if (this.state.screen === 'play') {
       this.renderer.drawMaze(this.maze, this.visited, this.player);
@@ -203,12 +208,25 @@ class Game {
         this.maze.embers.length,
         mapPct,
         0,
-        this.state.paused ? 'PAUSED - PRESS P TO RESUME' : null
+        this.state.paused ? 'PAUSED - PRESS P TO RESUME' : null,
+        false
       );
     } else if (this.state.screen === 'win') {
-      this.renderer.drawMaze(this.maze, this.visited, this.player);
+      this.renderer.drawMaze(this.maze, this.visited, this.player, true);
+      this.renderer.drawMinimap(this.maze, this.visited, this.player);
       const collectedEmbers = this.maze.embers.filter(e => e.collected).length;
       const mapPct = this.getMapPercentage();
+      this.renderer.drawHUD(
+        LEVELS[this.state.levelIdx].level,
+        this.state.timeSeconds,
+        this.player.steps,
+        collectedEmbers,
+        this.maze.embers.length,
+        mapPct,
+        0,
+        null,
+        false
+      );
       this.renderer.drawWinScreen(
         LEVELS[this.state.levelIdx].level,
         this.state.timeSeconds,
