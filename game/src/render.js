@@ -9,6 +9,19 @@ export class Renderer {
   clear() {
     this.ctx.fillStyle = CONFIG.colors.bg;
     this.ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+
+    // 5. Starfield / vignette in dark margins around board for mood
+    this.ctx.save();
+    const stars = [
+      [120, 60], [240, 30], [500, 45], [850, 70], [980, 150],
+      [1200, 80], [1230, 300], [1250, 600], [50, 350], [80, 650],
+      [220, 690], [600, 700], [1150, 680], [950, 400], [1050, 200]
+    ];
+    for (const [sx, sy] of stars) {
+      this.ctx.fillStyle = "rgba(254, 240, 138, 0.45)";
+      this.ctx.fillRect(sx, sy, 2, 2);
+    }
+    this.ctx.restore();
   }
 
   drawMaze(maze, visitedCells, player, isTitle = false) {
@@ -83,8 +96,8 @@ export class Renderer {
           } else {
             this.ctx.fillStyle = '#111827';
             this.ctx.fillRect(px, py, ts, ts);
-            // Brightened fogged structure so middle/bottom of maze is never too dark
-            this.ctx.strokeStyle = '#1e3a60';
+            // 1. Brighten fogged wall edges and floor memory further so complete maze structure is clearly visible everywhere
+            this.ctx.strokeStyle = '#2c4f82';
             this.ctx.lineWidth = 1;
             this.ctx.strokeRect(px, py, ts, ts);
           }
@@ -454,9 +467,9 @@ export class Renderer {
 
     // Legend panel below minimap
     const legendX = 948;
-    const legendY = 416;
+    const legendY = 412;
     const legendW = 308;
-    const legendH = 280;
+    const legendH = 236;
     this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
     this.ctx.fillRect(legendX, legendY, legendW, legendH);
     this.ctx.strokeStyle = '#38bdf8';
@@ -464,28 +477,50 @@ export class Renderer {
     this.ctx.strokeRect(legendX, legendY, legendW, legendH);
 
     this.ctx.fillStyle = '#38bdf8';
-    this.ctx.font = 'bold 14px sans-serif';
+    this.ctx.font = 'bold 13px sans-serif';
     this.ctx.textAlign = 'left';
     this.ctx.textBaseline = 'top';
-    this.ctx.fillText('CONTROLS & OBJECTIVE', legendX + 16, legendY + 16);
+    this.ctx.fillText('CONTROLS & OBJECTIVE', legendX + 14, legendY + 12);
 
     this.ctx.fillStyle = '#cbd5e1';
-    this.ctx.font = '13px sans-serif';
+    this.ctx.font = '12px sans-serif';
     const lines = [
       '• Move: Arrow Keys or WASD',
       '• Pause: P  |  Restart: R',
+      '• 3 LEVELS - collect embers - unlock exit',
       '• Objective: Guide firefly through',
       '  dark labyrinth.',
       '• Collect all glowing embers to',
       '  unlock golden exit portal.',
-      '• Avoid wandering wisps (+10s).',
-      '• Minimap fills as you explore.'
+      '• Avoid wandering wisps (+10s).'
     ];
-    let ly = legendY + 44;
+    let ly = legendY + 34;
     for (const line of lines) {
-      this.ctx.fillText(line, legendX + 16, ly);
-      ly += 22;
+      this.ctx.fillText(line, legendX + 14, ly);
+      ly += 18;
     }
+
+    // 3. Tiny minimap legend row under minimap (yellow dot = you, ring = exit, orange = ember)
+    const subLegendY = legendY + legendH + 6;
+    const subLegendW = legendW;
+    const subLegendH = 36;
+    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+    this.ctx.fillRect(legendX, subLegendY, subLegendW, subLegendH);
+    this.ctx.strokeStyle = '#38bdf8';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.strokeRect(legendX, subLegendY, subLegendW, subLegendH);
+
+    this.ctx.fillStyle = '#ffffff';
+    this.ctx.font = 'bold 11px sans-serif';
+    this.ctx.textBaseline = 'middle';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('Legend:', legendX + 12, subLegendY + 21);
+
+    this.ctx.fillStyle = '#fde047';
+    this.ctx.fillText('● You', legendX + 68, subLegendY + 21);
+    this.ctx.fillText('◎ Exit', legendX + 132, subLegendY + 21);
+    this.ctx.fillStyle = '#f59e0b';
+    this.ctx.fillText('● Ember', legendX + 202, subLegendY + 21);
   }
 
   drawHUD(level, timeSeconds, steps, embersCount, totalEmbers, mapPercent, score, message, isTitle = false) {
@@ -505,19 +540,23 @@ export class Renderer {
     const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
 
     if (isTitle) {
-      // Cover screenshot: title + prompt on top line, and HUD run strip underneath
-      this.ctx.fillText(`LUMEN LABYRINTH`, 40, 32);
+      // Cover screenshot: title + tagline on top, PRESS ENTER prompt on right, and HUD run strip underneath
+      this.ctx.fillText(`LUMEN LABYRINTH`, 40, 26);
+      this.ctx.fillStyle = '#93c5fd';
+      this.ctx.font = '12px sans-serif';
+      this.ctx.fillText(`Guide the firefly through 3 dark labyrinths`, 40, 44);
+
       this.ctx.fillStyle = '#fde047';
       this.ctx.font = 'bold 15px sans-serif';
       this.ctx.textAlign = 'right';
-      this.ctx.fillText(`PRESS ENTER OR CLICK TO START`, 908, 32);
+      this.ctx.fillText(`PRESS ENTER OR CLICK TO START`, 908, 35);
 
       // Cover HUD strip (LVL / TIME / STEPS / EMBERS / MAP %) - bigger, brighter, consistent 100% map
       this.ctx.textAlign = 'left';
       this.ctx.fillStyle = '#e2e8f0';
-      this.ctx.font = 'bold 15px sans-serif';
+      this.ctx.font = 'bold 13px sans-serif';
       const coverRunText = `LVL: ${level || 1}   TIME: ${mins}:${secs}   STEPS: ${steps || 0}   EMBERS: ${totalEmbers || 3}/${totalEmbers || 3}   MAP: 100%`;
-      this.ctx.fillText(coverRunText, 40, 60);
+      this.ctx.fillText(coverRunText, 40, 68);
     } else {
       const text = `LVL: ${level}  TIME: ${mins}:${secs}  STEPS: ${steps}  EMBERS: ${embersCount}/${totalEmbers}  MAP: ${mapPercent}%`;
       this.ctx.fillText(text, 40, 32);
