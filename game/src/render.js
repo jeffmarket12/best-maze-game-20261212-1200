@@ -91,13 +91,13 @@ export class Renderer {
           if (isVisited || inLight || isTitle) {
             this.ctx.fillStyle = isVisited ? '#1a3378' : '#131e33';
             this.ctx.fillRect(px, py, ts, ts);
-            this.ctx.fillStyle = isVisited ? '#38bdf8' : '#1e293b';
+            this.ctx.fillStyle = isVisited ? '#38bdf8' : '#22324c';
             this.ctx.fillRect(px + ts/2 - 1, py + ts/2 - 1, 2, 2);
           } else {
-            this.ctx.fillStyle = '#111827';
+            this.ctx.fillStyle = '#141f33';
             this.ctx.fillRect(px, py, ts, ts);
-            // 1. Brighten fogged wall edges and floor memory further so complete maze structure is clearly visible everywhere
-            this.ctx.strokeStyle = '#2c4f82';
+            // 1. Brighten fogged wall edges and floor memory so complete maze structure is clearly visible everywhere
+            this.ctx.strokeStyle = '#3a5c92';
             this.ctx.lineWidth = 1;
             this.ctx.strokeRect(px, py, ts, ts);
           }
@@ -171,6 +171,16 @@ export class Renderer {
       const ex = ox + ember.x * ts + ts/2;
       const ey = oy + ember.y * ts + ts/2;
 
+      // 3. Ember beacon double rings
+      this.ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.beginPath();
+      this.ctx.arc(ex, ey, ts * 0.95, 0, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.beginPath();
+      this.ctx.arc(ex, ey, ts * 1.3, 0, Math.PI * 2);
+      this.ctx.stroke();
+
       const grad = this.ctx.createRadialGradient(ex, ey, 2, ex, ey, ts * 0.9);
       grad.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
       grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
@@ -197,6 +207,16 @@ export class Renderer {
     const pxExit = ox + maze.exit.x * ts + ts/2;
     const pyExit = oy + maze.exit.y * ts + ts/2;
     const allEmbersCollected = maze.embers.every(e => e.collected);
+
+    // 3. Exit portal beacon double rings
+    this.ctx.strokeStyle = allEmbersCollected ? 'rgba(52, 211, 153, 0.6)' : 'rgba(253, 224, 71, 0.5)';
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    this.ctx.arc(pxExit, pyExit, ts * 1.8, 0, Math.PI * 2);
+    this.ctx.stroke();
+    this.ctx.beginPath();
+    this.ctx.arc(pxExit, pyExit, ts * 2.3, 0, Math.PI * 2);
+    this.ctx.stroke();
 
     const grad = this.ctx.createRadialGradient(pxExit, pyExit, 4, pxExit, pyExit, ts * 2.0);
     if (allEmbersCollected) {
@@ -318,14 +338,23 @@ export class Renderer {
   drawWisps(wispManager, player) {
     const ts = CONFIG.tileSize;
     for (const wisp of wispManager.wisps) {
-      // Wisps: larger with clear ghost-like body, two white eyes, purple glow
-      const grad = this.ctx.createRadialGradient(wisp.pixelX, wisp.pixelY, 2, wisp.pixelX, wisp.pixelY, ts * 1.6);
-      grad.addColorStop(0, 'rgba(168, 85, 247, 0.85)');
-      grad.addColorStop(0.6, 'rgba(126, 34, 206, 0.4)');
+      // 4. Wisps: slightly larger with purple aura ring
+      this.ctx.strokeStyle = 'rgba(192, 132, 252, 0.7)';
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 1.6, 0, Math.PI * 2);
+      this.ctx.stroke();
+      this.ctx.beginPath();
+      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 2.0, 0, Math.PI * 2);
+      this.ctx.stroke();
+
+      const grad = this.ctx.createRadialGradient(wisp.pixelX, wisp.pixelY, 2, wisp.pixelX, wisp.pixelY, ts * 1.8);
+      grad.addColorStop(0, 'rgba(168, 85, 247, 0.95)');
+      grad.addColorStop(0.6, 'rgba(126, 34, 206, 0.5)');
       grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
       this.ctx.fillStyle = grad;
       this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 1.6, 0, Math.PI * 2);
+      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 1.8, 0, Math.PI * 2);
       this.ctx.fill();
 
       // Ghost-like body (bell/oval shape)
@@ -361,7 +390,7 @@ export class Renderer {
         const py = oy + y * ts;
         const dist = Math.hypot(px + ts/2 - player.pixelX, py + ts/2 - player.pixelY);
         if (dist > player.lightRadius) {
-          const alpha = Math.min(0.65, (dist - player.lightRadius) / (player.lightRadius * 2.0));
+          const alpha = Math.min(0.50, (dist - player.lightRadius) / (player.lightRadius * 2.2));
           this.ctx.fillStyle = `rgba(8, 12, 20, ${alpha})`;
           this.ctx.fillRect(px, py, ts, ts);
         }
@@ -540,11 +569,17 @@ export class Renderer {
     const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
 
     if (isTitle) {
-      // Cover screenshot: title + tagline on top, PRESS ENTER prompt on right, and HUD run strip underneath
-      this.ctx.fillText(`LUMEN LABYRINTH`, 40, 26);
+      // 2. Cover title treatment: larger LUMEN LABYRINTH with warm amber glow & shadow, tagline kept
+      this.ctx.save();
+      this.ctx.shadowColor = '#f59e0b';
+      this.ctx.shadowBlur = 12;
+      this.ctx.fillStyle = '#fde047';
+      this.ctx.font = 'bold 26px sans-serif';
+      this.ctx.fillText(`LUMEN LABYRINTH`, 40, 28);
+      this.ctx.restore();
       this.ctx.fillStyle = '#93c5fd';
       this.ctx.font = '12px sans-serif';
-      this.ctx.fillText(`Guide the firefly through 3 dark labyrinths`, 40, 44);
+      this.ctx.fillText(`Guide the firefly through 3 dark labyrinths`, 40, 48);
 
       this.ctx.fillStyle = '#fde047';
       this.ctx.font = 'bold 15px sans-serif';
