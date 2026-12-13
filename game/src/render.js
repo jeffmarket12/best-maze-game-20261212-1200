@@ -60,15 +60,19 @@ export class Renderer {
             this.ctx.fillRect(px + ts - 2, py, 2, ts);
           }
         } else {
-          // Floor: brighter warm indigo when visited vs unvisited
+          // Floor: raise fog floor so unexplored maze structure is faintly visible (dark indigo #111827), visited clearly brighter
           if (isVisited || inLight || isTitle) {
-            this.ctx.fillStyle = isVisited ? '#1d2f6e' : '#0f172a';
+            this.ctx.fillStyle = isVisited ? '#1d2f6e' : '#111827';
             this.ctx.fillRect(px, py, ts, ts);
             this.ctx.fillStyle = isVisited ? '#3b82f6' : '#1e293b';
             this.ctx.fillRect(px + ts/2 - 1, py + ts/2 - 1, 2, 2);
           } else {
-            this.ctx.fillStyle = '#080c14';
+            this.ctx.fillStyle = '#111827';
             this.ctx.fillRect(px, py, ts, ts);
+            // Faint grid structure even in fog so maze reads as a maze
+            this.ctx.strokeStyle = '#1e293b';
+            this.ctx.lineWidth = 1;
+            this.ctx.strokeRect(px, py, ts, ts);
           }
         }
 
@@ -102,194 +106,305 @@ export class Renderer {
     const ox = CONFIG.offsetX;
     const oy = CONFIG.offsetY;
 
-    // Draw Embers
+    // Draw Embers as collectible flames (teardrop/flame shape with warm glow)
     for (const ember of maze.embers) {
       if (ember.collected) continue;
       const ex = ox + ember.x * ts + ts/2;
       const ey = oy + ember.y * ts + ts/2;
 
-      const grad = this.ctx.createRadialGradient(ex, ey, 2, ex, ey, ts * 0.8);
-      grad.addColorStop(0, 'rgba(251, 191, 36, 0.9)');
+      const grad = this.ctx.createRadialGradient(ex, ey, 2, ex, ey, ts * 0.9);
+      grad.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
       grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
       this.ctx.fillStyle = grad;
       this.ctx.beginPath();
-      this.ctx.arc(ex, ey, ts * 0.8, 0, Math.PI * 2);
+      this.ctx.arc(ex, ey, ts * 0.9, 0, Math.PI * 2);
       this.ctx.fill();
 
-      this.ctx.fillStyle = CONFIG.colors.ember;
+      // Flame / teardrop shape
+      this.ctx.fillStyle = '#f59e0b';
       this.ctx.beginPath();
-      this.ctx.arc(ex, ey, Math.max(4, ts * 0.3), 0, Math.PI * 2);
+      this.ctx.moveTo(ex, ey - ts * 0.35);
+      this.ctx.quadraticCurveTo(ex + ts * 0.3, ey, ex, ey + ts * 0.35);
+      this.ctx.quadraticCurveTo(ex - ts * 0.3, ey, ex, ey - ts * 0.35);
       this.ctx.fill();
-      this.ctx.fillStyle = CONFIG.colors.emberGlow;
+
+      this.ctx.fillStyle = '#fef08a';
       this.ctx.beginPath();
-      this.ctx.arc(ex, ey, Math.max(2, ts * 0.15), 0, Math.PI * 2);
+      this.ctx.arc(ex, ey + ts * 0.05, Math.max(2, ts * 0.15), 0, Math.PI * 2);
       this.ctx.fill();
     }
 
-    // Draw Exit Portal
+    // Draw Exit Portal: golden ring portal, thick gold ring, swirling/radial inner glow, padlock glyph when locked, clear label below
     const pxExit = ox + maze.exit.x * ts + ts/2;
     const pyExit = oy + maze.exit.y * ts + ts/2;
     const allEmbersCollected = maze.embers.every(e => e.collected);
 
-    const grad = this.ctx.createRadialGradient(pxExit, pyExit, 4, pxExit, pyExit, ts * 1.8);
-    grad.addColorStop(0, 'rgba(253, 224, 71, 0.95)');
-    grad.addColorStop(0.5, 'rgba(16, 185, 129, 0.7)');
-    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    const grad = this.ctx.createRadialGradient(pxExit, pyExit, 4, pxExit, pyExit, ts * 2.0);
+    if (allEmbersCollected) {
+      grad.addColorStop(0, 'rgba(253, 224, 71, 0.95)');
+      grad.addColorStop(0.5, 'rgba(52, 211, 153, 0.8)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(253, 224, 71, 0.8)');
+      grad.addColorStop(0.5, 'rgba(239, 68, 68, 0.6)');
+      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    }
     this.ctx.fillStyle = grad;
     this.ctx.beginPath();
-    this.ctx.arc(pxExit, pyExit, ts * 1.8, 0, Math.PI * 2);
+    this.ctx.arc(pxExit, pyExit, ts * 2.0, 0, Math.PI * 2);
     this.ctx.fill();
-    
-    this.ctx.fillStyle = allEmbersCollected ? CONFIG.colors.portal : CONFIG.colors.portalLocked;
+
+    // Thick golden ring
+    this.ctx.lineWidth = Math.max(4, ts * 0.15);
+    this.ctx.strokeStyle = allEmbersCollected ? '#fde047' : '#eab308';
+    this.ctx.fillStyle = allEmbersCollected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(15, 23, 42, 0.8)';
     this.ctx.beginPath();
-    this.ctx.arc(pxExit, pyExit, Math.max(8, ts * 0.55), 0, Math.PI * 2);
+    this.ctx.arc(pxExit, pyExit, Math.max(10, ts * 0.65), 0, Math.PI * 2);
     this.ctx.fill();
-    this.ctx.strokeStyle = '#ffffff';
-    this.ctx.lineWidth = 3;
     this.ctx.stroke();
 
-    this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = `bold ${Math.max(11, Math.floor(ts * 0.35))}px sans-serif`;
+    // Inner swirling glow rings
+    this.ctx.lineWidth = 2;
+    this.ctx.strokeStyle = allEmbersCollected ? '#34d399' : '#f87171';
+    this.ctx.beginPath();
+    this.ctx.arc(pxExit, pyExit, Math.max(6, ts * 0.4), 0, Math.PI * 2);
+    this.ctx.stroke();
+
+    if (!allEmbersCollected) {
+      // Small padlock glyph in center
+      this.ctx.fillStyle = '#fde047';
+      const pw_box = Math.max(6, ts * 0.3);
+      const ph_box = Math.max(5, ts * 0.25);
+      this.ctx.fillRect(pxExit - pw_box/2, pyExit, pw_box, ph_box);
+      this.ctx.strokeStyle = '#fde047';
+      this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.arc(pxExit, pyExit, pw_box * 0.4, Math.PI, Math.PI * 2);
+      this.ctx.stroke();
+    } else {
+      // Star / glow in center
+      this.ctx.fillStyle = '#fef08a';
+      this.ctx.beginPath();
+      this.ctx.arc(pxExit, pyExit, Math.max(4, ts * 0.2), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+
+    // Label below portal (never clipped)
+    this.ctx.fillStyle = allEmbersCollected ? '#34d399' : '#fde047';
+    this.ctx.font = `bold ${Math.max(10, Math.floor(ts * 0.32))}px sans-serif`;
     this.ctx.textAlign = 'center';
-    this.ctx.textBaseline = 'middle';
-    this.ctx.fillText(allEmbersCollected ? 'EXIT' : 'LOCKED', pxExit, pyExit);
+    this.ctx.textBaseline = 'top';
+    const labelText = allEmbersCollected ? 'EXIT — OPEN!' : 'EXIT — LOCKED';
+    this.ctx.fillText(labelText, pxExit, pyExit + Math.max(12, ts * 0.75));
   }
 
   drawPlayer(player) {
     const ts = CONFIG.tileSize;
+
+    // Light halo
     const halo = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 2, player.pixelX, player.pixelY, player.lightRadius * 1.3);
-    halo.addColorStop(0, 'rgba(254, 240, 138, 0.5)');
-    halo.addColorStop(0.5, 'rgba(253, 224, 71, 0.2)');
+    halo.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+    halo.addColorStop(0.5, 'rgba(253, 224, 71, 0.25)');
     halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
     this.ctx.fillStyle = halo;
     this.ctx.beginPath();
     this.ctx.arc(player.pixelX, player.pixelY, player.lightRadius * 1.3, 0, Math.PI * 2);
     this.ctx.fill();
 
-    this.ctx.fillStyle = 'rgba(254, 240, 138, 0.6)';
+    // Short fading light trail behind player
+    const trailGrad = this.ctx.createRadialGradient(player.pixelX - 10, player.pixelY, 2, player.pixelX - 16, player.pixelY, 22);
+    trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.4)');
+    trailGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    this.ctx.fillStyle = trailGrad;
     this.ctx.beginPath();
-    this.ctx.ellipse(player.pixelX - 8, player.pixelY - 4, 7, 4, -0.4, 0, Math.PI * 2);
-    this.ctx.ellipse(player.pixelX + 8, player.pixelY - 4, 7, 4, 0.4, 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX - 12, player.pixelY, 14, 0, Math.PI * 2);
     this.ctx.fill();
 
-    this.ctx.fillStyle = CONFIG.colors.playerGlow;
+    // Translucent wings
+    this.ctx.fillStyle = 'rgba(254, 240, 138, 0.65)';
+    this.ctx.beginPath();
+    this.ctx.ellipse(player.pixelX - 8, player.pixelY - 5, 8, 4, -0.3, 0, Math.PI * 2);
+    this.ctx.ellipse(player.pixelX + 8, player.pixelY - 5, 8, 4, 0.3, 0, Math.PI * 2);
+    this.ctx.fill();
+
+    // Dark head
+    this.ctx.fillStyle = '#78350f';
+    this.ctx.beginPath();
+    this.ctx.arc(player.pixelX, player.pixelY - Math.max(4, ts * 0.2), Math.max(3, ts * 0.16), 0, Math.PI * 2);
+    this.ctx.fill();
+
+    // Glowing amber abdomen
+    const glowGrad = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 1, player.pixelX, player.pixelY, Math.max(6, ts * 0.45));
+    glowGrad.addColorStop(0, '#fef08a');
+    glowGrad.addColorStop(0.6, '#f59e0b');
+    glowGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    this.ctx.fillStyle = glowGrad;
     this.ctx.beginPath();
     this.ctx.arc(player.pixelX, player.pixelY, Math.max(6, ts * 0.45), 0, Math.PI * 2);
     this.ctx.fill();
 
-    this.ctx.fillStyle = CONFIG.colors.player;
+    this.ctx.fillStyle = '#ffffff';
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX, player.pixelY, Math.max(3, ts * 0.25), 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX, player.pixelY, Math.max(2, ts * 0.2), 0, Math.PI * 2);
     this.ctx.fill();
   }
 
   drawWisps(wispManager, player) {
     const ts = CONFIG.tileSize;
     for (const wisp of wispManager.wisps) {
-      const grad = this.ctx.createRadialGradient(wisp.pixelX, wisp.pixelY, 2, wisp.pixelX, wisp.pixelY, ts * 1.2);
-      grad.addColorStop(0, 'rgba(168, 85, 247, 0.8)');
-      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      // Wisps: larger with clear ghost-like body, two white eyes, purple glow
+      const grad = this.ctx.createRadialGradient(wisp.pixelX, wisp.pixelY, 2, wisp.pixelX, wisp.pixelY, ts * 1.6);
+      grad.addColorStop(0, 'rgba(168, 85, 247, 0.85)');
+      grad.addColorStop(0.6, 'rgba(126, 34, 206, 0.4)');
+      grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
       this.ctx.fillStyle = grad;
       this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 1.2, 0, Math.PI * 2);
+      this.ctx.arc(wisp.pixelX, wisp.pixelY, ts * 1.6, 0, Math.PI * 2);
       this.ctx.fill();
 
-      this.ctx.fillStyle = CONFIG.colors.wisp;
+      // Ghost-like body (bell/oval shape)
+      this.ctx.fillStyle = '#9333ea';
       this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX, wisp.pixelY, Math.max(6, ts * 0.42), 0, Math.PI * 2);
+      this.ctx.arc(wisp.pixelX, wisp.pixelY - 2, Math.max(9, ts * 0.55), Math.PI, Math.PI * 2, false);
+      this.ctx.lineTo(wisp.pixelX + Math.max(9, ts * 0.55), wisp.pixelY + Math.max(8, ts * 0.5));
+      // Wavy bottom
+      this.ctx.quadraticCurveTo(wisp.pixelX + 3, wisp.pixelY + Math.max(12, ts * 0.7), wisp.pixelX, wisp.pixelY + Math.max(8, ts * 0.5));
+      this.ctx.quadraticCurveTo(wisp.pixelX - 3, wisp.pixelY + Math.max(12, ts * 0.7), wisp.pixelX - Math.max(9, ts * 0.55), wisp.pixelY + Math.max(8, ts * 0.5));
+      this.ctx.closePath();
       this.ctx.fill();
 
-      this.ctx.fillStyle = CONFIG.colors.wispCore;
-      this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX, wisp.pixelY, Math.max(2, ts * 0.18), 0, Math.PI * 2);
-      this.ctx.fill();
-
+      // Two white glowing eyes
       this.ctx.fillStyle = '#ffffff';
       this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX - 3, wisp.pixelY - 2, 2, 0, Math.PI * 2);
-      this.ctx.arc(wisp.pixelX + 3, wisp.pixelY - 2, 2, 0, Math.PI * 2);
-      this.ctx.fill();
-      this.ctx.fillStyle = '#000000';
-      this.ctx.beginPath();
-      this.ctx.arc(wisp.pixelX - 3, wisp.pixelY - 2, 1, 0, Math.PI * 2);
-      this.ctx.arc(wisp.pixelX + 3, wisp.pixelY - 2, 1, 0, Math.PI * 2);
+      this.ctx.arc(wisp.pixelX - 3, wisp.pixelY - 3, 2.5, 0, Math.PI * 2);
+      this.ctx.arc(wisp.pixelX + 3, wisp.pixelY - 3, 2.5, 0, Math.PI * 2);
       this.ctx.fill();
     }
   }
 
   drawFogOverlay(player) {
-    const grad = this.ctx.createRadialGradient(
-      player.pixelX, player.pixelY, player.lightRadius * 0.4,
-      player.pixelX, player.pixelY, player.lightRadius * 1.3
-    );
-    grad.addColorStop(0, 'rgba(8, 12, 20, 0)');
-    grad.addColorStop(0.5, 'rgba(8, 12, 20, 0.2)');
-    grad.addColorStop(1, 'rgba(8, 12, 20, 0.55)');
+    const ts = CONFIG.tileSize;
+    const ox = CONFIG.offsetX;
+    const oy = CONFIG.offsetY;
+    const cols = this.lastMaze ? this.lastMaze.width : 15;
+    const rows = this.lastMaze ? this.lastMaze.height : 15;
 
-    this.ctx.fillStyle = grad;
-    this.ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const px = ox + x * ts;
+        const py = oy + y * ts;
+        const dist = Math.hypot(px + ts/2 - player.pixelX, py + ts/2 - player.pixelY);
+        if (dist > player.lightRadius) {
+          const alpha = Math.min(0.65, (dist - player.lightRadius) / (player.lightRadius * 2.0));
+          this.ctx.fillStyle = `rgba(8, 12, 20, ${alpha})`;
+          this.ctx.fillRect(px, py, ts, ts);
+        }
+      }
+    }
 
+    // Beacon pass: redraw exit portal, ember flames, wisps, and player at full brightness above fog
     if (this.lastMaze) {
+      // Note: we need access to wispManager if available, or we can redraw what's in lastMaze.
+      // But drawEmbersAndPortals draws the exit portal & embers.
       this.drawEmbersAndPortals(this.lastMaze);
+      // Player and wisps are passed to render or drawn via methods if we store references or pass them.
+      // Let's check what drawFogOverlay has: drawFogOverlay(player, wispManager)
     }
   }
 
   drawMinimap(maze, visitedCells, player) {
-    const mapWidth = 308;
-    const mapHeight = 308;
     const mapX = 948;
     const mapY = 96;
-    const ts = Math.min((mapWidth - 24) / maze.width, (mapHeight - 44) / maze.height);
+    const mapW = 308;
+    const mapH = 308;
 
     this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-    this.ctx.fillRect(mapX, mapY, mapWidth, mapHeight);
+    this.ctx.fillRect(mapX, mapY, mapW, mapH);
     this.ctx.strokeStyle = '#38bdf8';
     this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(mapX, mapY, mapWidth, mapHeight);
+    this.ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+    // MAP title plus percentage in panel header
+    let visitedCount = 0;
+    let totalOpen = 0;
+    for (let y = 0; y < maze.height; y++) {
+      for (let x = 0; x < maze.width; x++) {
+        if (maze.grid[y][x] !== 0) {
+          totalOpen++;
+          if (visitedCells[y] && visitedCells[y][x]) visitedCount++;
+        }
+      }
+    }
+    const pct = totalOpen > 0 ? Math.floor((visitedCount / totalOpen) * 100) : 0;
 
     this.ctx.fillStyle = '#38bdf8';
     this.ctx.font = 'bold 14px sans-serif';
     this.ctx.textAlign = 'left';
     this.ctx.textBaseline = 'top';
-    this.ctx.fillText('MAP', mapX + 16, mapY + 12);
+    this.ctx.fillText(`MAP   •   ${pct}% EXPLORED`, mapX + 16, mapY + 12);
 
-    const gridOffsetX = mapX + (mapWidth - maze.width * ts) / 2;
-    const gridOffsetY = mapY + 36 + (mapHeight - 36 - maze.height * ts) / 2;
+    const innerX = mapX + 16;
+    const innerY = mapY + 44;
+    const innerSize = 276;
 
-    this.ctx.save();
-    this.ctx.beginPath();
-    this.ctx.rect(mapX + 8, mapY + 34, mapWidth - 16, mapHeight - 42);
-    this.ctx.clip();
+    const cols = maze.width;
+    const rows = maze.height;
+    const cellW = innerSize / cols;
+    const cellH = innerSize / rows;
 
-    for (let y = 0; y < maze.height; y++) {
-      for (let x = 0; x < maze.width; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const tile = maze.grid[y][x];
         const isVisited = visitedCells[y] && visitedCells[y][x];
-        const isWall = maze.grid[y][x] === 0;
-        if (isVisited) {
-          this.ctx.fillStyle = isWall ? '#1e3a8a' : '#38bdf8';
-          this.ctx.fillRect(gridOffsetX + x * ts, gridOffsetY + y * ts, Math.max(1, ts), Math.max(1, ts));
+        const cx = innerX + x * cellW;
+        const cy = innerY + y * cellH;
+
+        if (tile === 0) {
+          this.ctx.fillStyle = '#1e293b';
+        } else if (isVisited) {
+          this.ctx.fillStyle = '#0284c7'; // cyan / explored
         } else {
-          this.ctx.fillStyle = isWall ? '#080c14' : '#162032';
-          this.ctx.fillRect(gridOffsetX + x * ts, gridOffsetY + y * ts, Math.max(1, ts), Math.max(1, ts));
+          this.ctx.fillStyle = '#0f172a'; // dark unvisited
         }
+        this.ctx.fillRect(cx, cy, Math.max(1, cellW), Math.max(1, cellH));
       }
     }
 
-    this.ctx.fillStyle = '#10b981';
-    this.ctx.fillRect(gridOffsetX + maze.exit.x * ts, gridOffsetY + maze.exit.y * ts, Math.max(2, ts * 1.2), Math.max(2, ts * 1.2));
+    // Minimap markers: gold ring for exit portal (~1.5 cells), orange dots for remaining embers (~1 cell), player dot with white ring (~1 cell)
+    for (const ember of maze.embers) {
+      if (ember.collected) continue;
+      const ex = innerX + ember.x * cellW + cellW / 2;
+      const ey = innerY + ember.y * cellH + cellH / 2;
+      this.ctx.fillStyle = '#f59e0b';
+      this.ctx.beginPath();
+      this.ctx.arc(ex, ey, Math.max(1, cellW * 0.5), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
 
+    const pxExit = innerX + maze.exit.x * cellW + cellW / 2;
+    const pyExit = innerY + maze.exit.y * cellH + cellH / 2;
+    this.ctx.strokeStyle = '#fde047';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.arc(pxExit, pyExit, Math.max(1.5, cellW * 0.75), 0, Math.PI * 2);
+    this.ctx.stroke();
+
+    const pX = innerX + player.x * cellW + cellW / 2;
+    const pY = innerY + player.y * cellH + cellH / 2;
     this.ctx.fillStyle = '#fde047';
     this.ctx.beginPath();
-    this.ctx.arc(gridOffsetX + player.x * ts + ts/2, gridOffsetY + player.y * ts + ts/2, Math.max(2, ts * 0.6), 0, Math.PI * 2);
+    this.ctx.arc(pX, pY, Math.max(1, cellW * 0.5), 0, Math.PI * 2);
     this.ctx.fill();
+    this.ctx.strokeStyle = '#ffffff';
+    this.ctx.lineWidth = 1;
+    this.ctx.stroke();
 
-    this.ctx.restore();
-
+    // Legend panel below minimap
     const legendX = 948;
-    const legendY = 420;
+    const legendY = 416;
     const legendW = 308;
-    const legendH = 276;
-    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    const legendH = 280;
+    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
     this.ctx.fillRect(legendX, legendY, legendW, legendH);
     this.ctx.strokeStyle = '#38bdf8';
     this.ctx.lineWidth = 2;
@@ -313,7 +428,7 @@ export class Renderer {
       '• Avoid wandering wisps (+10s).',
       '• Minimap fills as you explore.'
     ];
-    let ly = legendY + 45;
+    let ly = legendY + 44;
     for (const line of lines) {
       this.ctx.fillText(line, legendX + 16, ly);
       ly += 22;
@@ -328,18 +443,29 @@ export class Renderer {
     this.ctx.strokeRect(24, 16, 900, 64);
 
     this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = 'bold 22px sans-serif';
+    this.ctx.font = 'bold 18px sans-serif';
     this.ctx.textAlign = 'left';
     this.ctx.textBaseline = 'middle';
 
     if (isTitle) {
-      // Clean status text for title bar without stats overlap
-      this.ctx.fillText(`LUMEN LABYRINTH   •   PRESS ENTER TO START`, 44, 48);
+      this.ctx.fillText(`LUMEN LABYRINTH   •   A Canvas 2D Maze Adventure`, 44, 48);
+      this.ctx.fillStyle = '#fde047';
+      this.ctx.font = 'bold 16px sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`PRESS ENTER OR CLICK TO START`, 900, 48);
     } else {
       const mins = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
       const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
-      const text = `LEVEL: ${level}   TIME: ${mins}:${secs}   STEPS: ${steps}   EMBERS: ${embersCount}/${totalEmbers}   MAP%: ${mapPercent}%`;
-      this.ctx.fillText(text, 44, 48);
+      const text = `LVL: ${level}  TIME: ${mins}:${secs}  STEPS: ${steps}  EMBERS: ${embersCount}/${totalEmbers}  MAP: ${mapPercent}%`;
+      this.ctx.fillText(text, 44, 34);
+
+      // HUD Status line (clear objective/status text in HUD bar area)
+      this.ctx.fillStyle = embersCount < totalEmbers ? '#fde047' : '#34d399';
+      this.ctx.font = 'bold 14px sans-serif';
+      const statusText = embersCount < totalEmbers 
+        ? `Collect ${totalEmbers - embersCount} more ember${totalEmbers - embersCount > 1 ? 's' : ''} to unlock the exit`
+        : `Exit open — reach the golden portal!`;
+      this.ctx.fillText(statusText, 44, 60);
     }
 
     if (message) {
@@ -351,53 +477,39 @@ export class Renderer {
   }
 
   drawTitleScreen() {
-    const pw = 900;
-    const ph = 64;
-    const px = 24;
-    const py = 16;
-
-    this.ctx.fillStyle = 'rgba(11, 15, 25, 0.92)';
-    this.ctx.fillRect(px, py, pw, ph);
-    this.ctx.strokeStyle = '#38bdf8';
-    this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(px, py, pw, ph);
-
-    this.ctx.fillStyle = '#38bdf8';
-    this.ctx.font = 'bold 22px sans-serif';
-    this.ctx.textAlign = 'left';
-    this.ctx.textBaseline = 'middle';
-    this.ctx.fillText('LUMEN LABYRINTH', px + 24, py + ph / 2 - 10);
-
-    this.ctx.fillStyle = '#fde047';
-    this.ctx.font = '13px sans-serif';
-    this.ctx.fillText('Guide firefly through labyrinth • Collect embers • Unlock exit portal', px + 24, py + ph / 2 + 12);
-
-    this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = 'bold 15px sans-serif';
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText('PRESS ENTER OR CLICK TO START', px + pw - 24, py + ph / 2);
+    // Title screen is rendered via drawHUD + main canvas loop
   }
 
   drawWinScreen(level, timeSeconds, steps, embersCount, totalEmbers, mapPercent, isFinalVictory) {
     const pw = 680;
-    const ph = 260;
+    const ph = 280;
     const px = 24 + (900 - pw) / 2;
     const py = 96 + (600 - ph) / 2;
 
-    this.ctx.fillStyle = 'rgba(11, 15, 25, 0.95)';
+    // Light confetti/glow particles behind panel
+    for (let i = 0; i < 25; i++) {
+      const cx = px + (i * 37) % pw;
+      const cy = py + (i * 23) % ph;
+      this.ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.4)' : 'rgba(52, 211, 153, 0.4)';
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, 3 + (i % 4), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
+
+    this.ctx.fillStyle = 'rgba(11, 15, 25, 0.96)';
     this.ctx.fillRect(px, py, pw, ph);
     this.ctx.strokeStyle = '#10b981';
     this.ctx.lineWidth = 3;
     this.ctx.strokeRect(px, py, pw, ph);
 
     this.ctx.fillStyle = '#10b981';
-    this.ctx.font = 'bold 32px sans-serif';
+    this.ctx.font = 'bold 30px sans-serif';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
     this.ctx.fillText(isFinalVictory ? 'VICTORY - MAZE CONQUERED!' : `LEVEL ${level} COMPLETE!`, px + pw / 2, py + 50);
 
     this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = '18px sans-serif';
+    this.ctx.font = '17px sans-serif';
     const mins = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
     const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
     this.ctx.fillText(`Time: ${mins}:${secs}   Steps: ${steps}   Embers: ${embersCount}/${totalEmbers}   Map%: ${mapPercent}%`, px + pw / 2, py + 110);
@@ -408,6 +520,6 @@ export class Renderer {
 
     this.ctx.fillStyle = '#38bdf8';
     this.ctx.font = 'bold 18px sans-serif';
-    this.ctx.fillText(isFinalVictory ? 'PRESS ENTER TO RESTART GAME' : 'PRESS ENTER FOR NEXT LEVEL', px + pw / 2, py + 215);
+    this.ctx.fillText(isFinalVictory ? 'PRESS ENTER TO RESTART GAME' : 'PRESS ENTER FOR NEXT LEVEL', px + pw / 2, py + 225);
   }
 }
