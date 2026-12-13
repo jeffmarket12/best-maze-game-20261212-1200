@@ -31,11 +31,25 @@ export class Renderer {
         const inLight = isTitle || distToPlayer <= player.lightRadius + ts * 2.5;
 
         if (tile === 0) {
-          // Wall: solid indigo-stone
-          this.ctx.fillStyle = '#1e293b';
+          // Wall: subtle stone gradient/texture instead of flat fill
+          const wallGrad = this.ctx.createLinearGradient(px, py, px + ts, py + ts);
+          wallGrad.addColorStop(0, '#1a2234');
+          wallGrad.addColorStop(0.5, '#24324a');
+          wallGrad.addColorStop(1, '#182032');
+          this.ctx.fillStyle = wallGrad;
           this.ctx.fillRect(px, py, ts, ts);
-          this.ctx.fillStyle = '#2b3a5f';
+          
+          // Subtle inner highlight / block border
+          this.ctx.fillStyle = '#2d3f5e';
           this.ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
+
+          // Warm torch glow on corner blocks periodically
+          if ((x * 3 + y * 7) % 17 === 0) {
+            this.ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+            this.ctx.beginPath();
+            this.ctx.arc(px + ts/2, py + ts/2, ts * 0.7, 0, Math.PI * 2);
+            this.ctx.fill();
+          }
 
           // Conditional edge highlights only where wall faces open floor
           const topOpen = (y === 0 || maze.grid[y - 1][x] !== 0);
@@ -60,32 +74,64 @@ export class Renderer {
             this.ctx.fillRect(px + ts - 2, py, 2, ts);
           }
         } else {
-          // Floor: raise fog floor so unexplored maze structure is faintly visible (dark indigo #111827), visited clearly brighter
+          // Floor: brightly visible visited cells, and clear fogged wall edges / floor structure so full maze reads everywhere
           if (isVisited || inLight || isTitle) {
-            this.ctx.fillStyle = isVisited ? '#1d2f6e' : '#111827';
+            this.ctx.fillStyle = isVisited ? '#1a3378' : '#131e33';
             this.ctx.fillRect(px, py, ts, ts);
-            this.ctx.fillStyle = isVisited ? '#3b82f6' : '#1e293b';
+            this.ctx.fillStyle = isVisited ? '#38bdf8' : '#1e293b';
             this.ctx.fillRect(px + ts/2 - 1, py + ts/2 - 1, 2, 2);
           } else {
             this.ctx.fillStyle = '#111827';
             this.ctx.fillRect(px, py, ts, ts);
-            // Faint grid structure even in fog so maze reads as a maze
-            this.ctx.strokeStyle = '#1e293b';
+            // Brightened fogged structure so middle/bottom of maze is never too dark
+            this.ctx.strokeStyle = '#1e3a60';
             this.ctx.lineWidth = 1;
             this.ctx.strokeRect(px, py, ts, ts);
           }
         }
 
-        // Draw door
+        // Draw door with a clean, fully-contained pill badge (never clipped)
         if (tile === 2) {
           const open = maze.doorObj && maze.doorObj.open;
           this.ctx.fillStyle = open ? CONFIG.colors.doorOpen : CONFIG.colors.doorClosed;
-          this.ctx.fillRect(px + 4, py + 4, ts - 8, ts - 8);
-          this.ctx.fillStyle = '#fde047';
-          this.ctx.font = `bold ${Math.max(10, Math.floor(ts * 0.35))}px sans-serif`;
+          this.ctx.fillRect(px + 3, py + 3, ts - 6, ts - 6);
+
+          const label = open ? 'OPEN' : 'LOCKED';
+          const fontSize = Math.max(9, Math.floor(ts * 0.3));
+          this.ctx.font = `bold ${fontSize}px sans-serif`;
+          const textMetrics = this.ctx.measureText(label);
+          const textW = textMetrics.width;
+          const pillW = textW + 10;
+          const pillH = fontSize + 6;
+
+          // Center pill on tile, but clamp X to board boundaries so it never overflows or clips
+          let pillX = px + ts/2 - pillW/2;
+          const boardMinX = ox;
+          const boardMaxX = ox + cols * ts;
+          if (pillX < boardMinX + 2) {
+            pillX = boardMinX + 2;
+          } else if (pillX + pillW > boardMaxX - 2) {
+            pillX = boardMaxX - 2 - pillW;
+          }
+          const pillY = py + ts/2 - pillH/2;
+
+          // Dark translucent badge background for crystal-clear readability
+          this.ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          this.ctx.beginPath();
+          if (this.ctx.roundRect) {
+            this.ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+          } else {
+            this.ctx.rect(pillX, pillY, pillW, pillH);
+          }
+          this.ctx.fill();
+          this.ctx.strokeStyle = open ? '#34d399' : '#fde047';
+          this.ctx.lineWidth = 1.5;
+          this.ctx.stroke();
+
+          this.ctx.fillStyle = open ? '#34d399' : '#fde047';
           this.ctx.textAlign = 'center';
           this.ctx.textBaseline = 'middle';
-          this.ctx.fillText(open ? 'OPEN' : 'LOCKED', px + ts/2, py + ts/2);
+          this.ctx.fillText(label, pillX + pillW/2, pillY + pillH/2);
         }
       }
     }
@@ -202,50 +248,57 @@ export class Renderer {
     const ts = CONFIG.tileSize;
 
     // Light halo
-    const halo = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 2, player.pixelX, player.pixelY, player.lightRadius * 1.3);
-    halo.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
-    halo.addColorStop(0.5, 'rgba(253, 224, 71, 0.25)');
+    const halo = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 2, player.pixelX, player.pixelY, player.lightRadius * 1.4);
+    halo.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+    halo.addColorStop(0.5, 'rgba(253, 224, 71, 0.3)');
     halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
     this.ctx.fillStyle = halo;
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX, player.pixelY, player.lightRadius * 1.3, 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX, player.pixelY, player.lightRadius * 1.4, 0, Math.PI * 2);
     this.ctx.fill();
 
-    // Short fading light trail behind player
-    const trailGrad = this.ctx.createRadialGradient(player.pixelX - 10, player.pixelY, 2, player.pixelX - 16, player.pixelY, 22);
-    trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.4)');
+    // Enhanced soft wing/trail glow so player reads instantly in every shot
+    const trailGrad = this.ctx.createRadialGradient(player.pixelX - 12, player.pixelY, 2, player.pixelX - 20, player.pixelY, 28);
+    trailGrad.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+    trailGrad.addColorStop(0.5, 'rgba(251, 191, 36, 0.3)');
     trailGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
     this.ctx.fillStyle = trailGrad;
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX - 12, player.pixelY, 14, 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX - 16, player.pixelY, 20, 0, Math.PI * 2);
     this.ctx.fill();
 
-    // Translucent wings
-    this.ctx.fillStyle = 'rgba(254, 240, 138, 0.65)';
+    // Larger translucent sparkling wings
+    this.ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
     this.ctx.beginPath();
-    this.ctx.ellipse(player.pixelX - 8, player.pixelY - 5, 8, 4, -0.3, 0, Math.PI * 2);
-    this.ctx.ellipse(player.pixelX + 8, player.pixelY - 5, 8, 4, 0.3, 0, Math.PI * 2);
+    this.ctx.ellipse(player.pixelX - 11, player.pixelY - 6, 11, 6, -0.35, 0, Math.PI * 2);
+    this.ctx.ellipse(player.pixelX + 11, player.pixelY - 6, 11, 6, 0.35, 0, Math.PI * 2);
     this.ctx.fill();
+
+    // Sparkle edge on wings
+    this.ctx.strokeStyle = '#ffffff';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.stroke();
 
     // Dark head
     this.ctx.fillStyle = '#78350f';
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX, player.pixelY - Math.max(4, ts * 0.2), Math.max(3, ts * 0.16), 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX, player.pixelY - Math.max(5, ts * 0.25), Math.max(4, ts * 0.2), 0, Math.PI * 2);
     this.ctx.fill();
 
-    // Glowing amber abdomen
-    const glowGrad = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 1, player.pixelX, player.pixelY, Math.max(6, ts * 0.45));
-    glowGrad.addColorStop(0, '#fef08a');
-    glowGrad.addColorStop(0.6, '#f59e0b');
+    // Larger glowing amber body / abdomen
+    const glowGrad = this.ctx.createRadialGradient(player.pixelX, player.pixelY, 1, player.pixelX, player.pixelY, Math.max(9, ts * 0.6));
+    glowGrad.addColorStop(0, '#ffffff');
+    glowGrad.addColorStop(0.35, '#fef08a');
+    glowGrad.addColorStop(0.75, '#f59e0b');
     glowGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
     this.ctx.fillStyle = glowGrad;
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX, player.pixelY, Math.max(6, ts * 0.45), 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX, player.pixelY, Math.max(9, ts * 0.6), 0, Math.PI * 2);
     this.ctx.fill();
 
     this.ctx.fillStyle = '#ffffff';
     this.ctx.beginPath();
-    this.ctx.arc(player.pixelX, player.pixelY, Math.max(2, ts * 0.2), 0, Math.PI * 2);
+    this.ctx.arc(player.pixelX, player.pixelY, Math.max(3, ts * 0.25), 0, Math.PI * 2);
     this.ctx.fill();
   }
 
@@ -436,36 +489,71 @@ export class Renderer {
   }
 
   drawHUD(level, timeSeconds, steps, embersCount, totalEmbers, mapPercent, score, message, isTitle = false) {
-    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-    this.ctx.fillRect(24, 16, 900, 64);
+    // Taller HUD bar to comfortably accommodate title/status and the timed/counted run strip on cover and play
+    this.ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+    this.ctx.fillRect(24, 12, 900, 72);
     this.ctx.strokeStyle = '#38bdf8';
     this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(24, 16, 900, 64);
+    this.ctx.strokeRect(24, 12, 900, 72);
 
     this.ctx.fillStyle = '#ffffff';
-    this.ctx.font = 'bold 18px sans-serif';
+    this.ctx.font = 'bold 17px sans-serif';
     this.ctx.textAlign = 'left';
     this.ctx.textBaseline = 'middle';
 
-    if (isTitle) {
-      this.ctx.fillText(`LUMEN LABYRINTH   •   A Canvas 2D Maze Adventure`, 44, 48);
-      this.ctx.fillStyle = '#fde047';
-      this.ctx.font = 'bold 16px sans-serif';
-      this.ctx.textAlign = 'right';
-      this.ctx.fillText(`PRESS ENTER OR CLICK TO START`, 900, 48);
-    } else {
-      const mins = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
-      const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
-      const text = `LVL: ${level}  TIME: ${mins}:${secs}  STEPS: ${steps}  EMBERS: ${embersCount}/${totalEmbers}  MAP: ${mapPercent}%`;
-      this.ctx.fillText(text, 44, 34);
+    const mins = String(Math.floor(timeSeconds / 60)).padStart(2, '0');
+    const secs = String(Math.floor(timeSeconds % 60)).padStart(2, '0');
 
-      // HUD Status line (clear objective/status text in HUD bar area)
+    if (isTitle) {
+      // Cover screenshot: title + prompt on top line, and HUD run strip underneath
+      this.ctx.fillText(`LUMEN LABYRINTH`, 40, 32);
+      this.ctx.fillStyle = '#fde047';
+      this.ctx.font = 'bold 15px sans-serif';
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`PRESS ENTER OR CLICK TO START`, 908, 32);
+
+      // Cover HUD strip (LVL / TIME / STEPS / EMBERS / MAP %) - bigger, brighter, consistent 100% map
+      this.ctx.textAlign = 'left';
+      this.ctx.fillStyle = '#e2e8f0';
+      this.ctx.font = 'bold 15px sans-serif';
+      const coverRunText = `LVL: ${level || 1}   TIME: ${mins}:${secs}   STEPS: ${steps || 0}   EMBERS: ${totalEmbers || 3}/${totalEmbers || 3}   MAP: 100%`;
+      this.ctx.fillText(coverRunText, 40, 60);
+    } else {
+      const text = `LVL: ${level}  TIME: ${mins}:${secs}  STEPS: ${steps}  EMBERS: ${embersCount}/${totalEmbers}  MAP: ${mapPercent}%`;
+      this.ctx.fillText(text, 40, 32);
+
+      // Ember flame pips next to embers count & thin progress bar for map%
+      let pipX = 40 + this.ctx.measureText(text).width + 12;
+      const totalPips = Math.max(1, totalEmbers || 3);
+      for (let i = 0; i < totalPips; i++) {
+        this.ctx.fillStyle = i < embersCount ? '#f59e0b' : '#334155';
+        this.ctx.beginPath();
+        this.ctx.arc(pipX + i * 14, 32, 5, 0, Math.PI * 2);
+        this.ctx.fill();
+        this.ctx.strokeStyle = '#fde047';
+        this.ctx.lineWidth = 1;
+        this.ctx.stroke();
+      }
+
+      // Thin MAP% progress bar
+      const barX = 720;
+      const barW = 180;
+      const barY = 28;
+      const barH = 8;
+      this.ctx.fillStyle = '#1e293b';
+      this.ctx.fillRect(barX, barY, barW, barH);
+      this.ctx.fillStyle = '#38bdf8';
+      this.ctx.fillRect(barX, barY, Math.round(barW * Math.min(1, Math.max(0, mapPercent / 100))), barH);
+      this.ctx.strokeStyle = '#64748b';
+      this.ctx.strokeRect(barX, barY, barW, barH);
+
+      // HUD Status line
       this.ctx.fillStyle = embersCount < totalEmbers ? '#fde047' : '#34d399';
-      this.ctx.font = 'bold 14px sans-serif';
+      this.ctx.font = 'bold 13px sans-serif';
       const statusText = embersCount < totalEmbers 
-        ? `Collect ${totalEmbers - embersCount} more ember${totalEmbers - embersCount > 1 ? 's' : ''} to unlock the exit`
+        ? `Collect ${totalEmbers - embersCount} more ember${totalEmbers - embersCount > 1 ? 's' : ''} to unlock exit portal`
         : `Exit open — reach the golden portal!`;
-      this.ctx.fillText(statusText, 44, 60);
+      this.ctx.fillText(statusText, 40, 62);
     }
 
     if (message) {
